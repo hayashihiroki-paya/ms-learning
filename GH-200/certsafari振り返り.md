@@ -1610,3 +1610,260 @@ deployment protection
 - Repository SecretをREST APIで更新する順番は？
 - `v1` と `v1.2.3` の関係は？
 - 破壊的変更ではどのバージョンを上げる？
+
+
+# GH-200 学習まとめへの追加項目
+
+## 1. Release の Draft / Prerelease
+
+Actionのバージョニングとは別に、GitHub Releaseには公開状態を制御する概念がある。
+
+### Draft Release
+
+まだ一般公開しないリリース。
+
+```text
+Release作成
+  ↓
+Draftとして保存
+  ↓
+公開前の状態
+  ↓
+Publish
+  ↓
+正式公開
+```
+
+### Prerelease
+
+正式版の前段階であることを示して公開する。
+
+例：
+
+```text
+v2.0.0-beta.1
+v2.0.0-rc.1
+```
+
+### SemVerとの違い
+
+ここを混同しない。
+
+```text
+Semantic Versioning
+→ 変更内容・互換性をVersion番号で表現する
+
+MAJOR
+MINOR
+PATCH
+```
+
+一方、
+
+```text
+Draft / Prerelease
+→ Releaseの公開状態・成熟度を表す
+```
+
+### 試験対策
+
+```text
+破壊的変更
+→ MAJOR
+
+後方互換性のある新機能
+→ MINOR
+
+後方互換性のあるバグ修正
+→ PATCH
+
+まだ公開したくない
+→ Draft
+
+正式版前として公開したい
+→ Prerelease
+```
+
+---
+
+## 2. GitHub Actions の Usage / Billing と Audit Log
+
+Organization全体のGitHub Actions利用状況やコストを確認する場合と、
+管理操作を調査する場合を区別する。
+
+### Usage / Billing
+
+確認したいもの：
+
+```text
+GitHub Actionsをどれだけ利用したか
+Runner利用量
+Actionsの課金・コスト
+Organization全体の使用状況
+```
+
+考える機能：
+
+```text
+Billing / Usage
+```
+
+### Audit Log
+
+確認したいもの：
+
+```text
+誰が設定を変更したか
+誰がOrganizationで特定の操作をしたか
+どの管理操作がいつ実行されたか
+```
+
+考える機能：
+
+```text
+Audit Log
+```
+
+### Workflow Run Logs
+
+確認したいもの：
+
+```text
+なぜWorkflowが失敗したか
+どのStepでエラーになったか
+コマンドが何を出力したか
+```
+
+考える機能：
+
+```text
+Workflow Run Logs
+```
+
+### 覚え方
+
+```text
+「誰が何をした？」
+        ↓
+Audit Log
+
+「どれくらい使った？コストは？」
+        ↓
+Billing / Usage
+
+「なぜWorkflowが失敗した？」
+        ↓
+Workflow Run Logs
+```
+
+---
+
+## 3. 手順並べ替え問題の解き方
+
+今回の失点では、個別機能そのものよりも
+「前提となる操作」と「その後にできる操作」の順番で間違えるケースが多かった。
+
+対象例：
+
+```text
+WorkflowのDisable
+
+Service Container設定
+
+Environment設定
+
+Artifact REST API操作
+
+Job Summary生成
+
+Starter Workflow設定
+```
+
+### 基本ルール
+
+手順問題では、最終操作から逆算する。
+
+```text
+最終的に何をしたい？
+        ↓
+その操作には何が必要？
+        ↓
+さらにそのためには何が必要？
+        ↓
+必要条件を逆算
+        ↓
+最後に実行順へ並べ直す
+```
+
+### 例：Artifact削除
+
+ゴールから逆算：
+
+```text
+ArtifactをDELETEしたい
+        ↓
+artifact IDが必要
+        ↓
+Artifact一覧が必要
+        ↓
+run IDが必要
+        ↓
+REST APIへの認証が必要
+```
+
+実行順に戻す：
+
+```mermaid
+flowchart LR
+    A["Authenticate"] --> B["Run ID取得"]
+    B --> C["Artifact一覧取得"]
+    C --> D["Artifact ID取得"]
+    D --> E["DELETE"]
+```
+
+### 例：Repository Secret更新
+
+```text
+SecretをPUTしたい
+        ↓
+encrypted_valueが必要
+        ↓
+暗号化する必要がある
+        ↓
+Public Keyが必要
+        ↓
+Public Keyを取得するにはAPIアクセスが必要
+        ↓
+認証が必要
+```
+
+実行順：
+
+```mermaid
+flowchart LR
+    A["Authenticate"] --> B["Public Key取得"]
+    B --> C["LibSodiumで暗号化"]
+    C --> D["encrypted_value + key_id"]
+    D --> E["PUT"]
+```
+
+### 試験での判断方法
+
+並べ替え問題が出たら、
+
+1. ゴールを特定する
+2. ゴールに直接必要なものを特定する
+3. その前提条件を逆算する
+4. YAMLの場合は外側から内側の階層も確認する
+5. 最後に実行順へ並べ直す
+
+特に、
+
+```text
+認証
+コンテナ/Environmentなどの作成
+ID取得
+入力データ生成
+```
+
+は、その後の操作の前提条件になりやすい。
